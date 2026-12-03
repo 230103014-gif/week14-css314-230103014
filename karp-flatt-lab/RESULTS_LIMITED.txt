@@ -1,0 +1,40 @@
+Task 1: 7/7 timed trials
+  Calibration: workload=25,000 Tp=0.181 s
+  Calibration: workload=800,000 Tp=3.668 s
+  Calibration: workload=5,452,463 Tp=22.801 s
+Task 2: 4/4 timed trials
+  Calibration: workload=128 Tp=2.622 s
+  Calibration: workload=976 Tp=21.821 s
+Task 3: 4/4 timed trials
+Task 4: 7/7 timed trials
+  Calibration: workload=4,096 Tp=0.208 s
+  Calibration: workload=131,072 Tp=4.365 s
+  Calibration: workload=600,508 Tp=19.834 s
+Stencil SHA-256: Task 2 and Task 3 match bit-for-bit.
+Task  Mode        p Trial      T1(s)      Tp(s)      S(p)      E(p)       e(p)
+------------------------------------------------------------------------------
+   1  processes   1     1     22.801     22.801    1.0000    1.0000        n/a
+   1  threads     2     1     22.801     21.884    1.0419    0.5210    0.91951
+   1  threads     4     1     22.801     20.967    1.0875    0.2719    0.89270
+   1  threads     8     1     22.801     21.396    1.0657    0.1332    0.92953
+   1  processes   2     1     22.801     11.279    2.0215    1.0107   -0.01063
+   1  processes   4     1     22.801      5.743    3.9704    0.9926    0.00249
+   1  processes   8     1     22.801      4.233    5.3869    0.6734    0.06930
+   2  pool        1     1     21.821     21.821    1.0000    1.0000        n/a
+   2  pool        2     1     21.821      9.996    2.1830    1.0915   -0.08385
+   2  pool        4     1     21.821      5.632    3.8745    0.9686    0.01080
+   2  pool        8     1     21.821      5.094    4.2835    0.5354    0.12395
+   3  shared      1     1     23.469     23.469    1.0000    1.0000        n/a
+   3  shared      2     1     23.469     11.184    2.0984    1.0492   -0.04690
+   3  shared      4     1     23.469      6.399    3.6677    0.9169    0.03021
+   3  shared      8     1     23.469      7.121    3.2956    0.4119    0.20393
+   4  baseline    1     1     19.834     19.834    1.0000    1.0000        n/a
+   4  static      4     1     19.834     12.846    1.5440    0.3860    0.53025
+   4  medium      4     1     19.834      5.721    3.4666    0.8667    0.05129
+   4  fine        4     1     19.834     19.388    1.0230    0.2558    0.97001
+   4  static      8     1     19.834      8.144    2.4353    0.3044    0.32644
+   4  medium      8     1     19.834      4.522    4.3859    0.5482    0.11772
+   4  fine        8     1     19.834     18.463    1.0743    0.1343    0.92098
+
+Total measured benchmark trials: 287.938 s
+Limited verification passed. The 7,000-second requirement applies to full runs.
