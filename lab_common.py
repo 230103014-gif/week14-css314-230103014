@@ -88,6 +88,7 @@ def append_log(path, row):
 def run_task(task, run, *, trials, probe, quick_base, target, window, max_base,
              modes=("default",)):
     parser = argparse.ArgumentParser()
+    parser.add_argument("--resume", action="store_true", help="Continue an existing trial log")
     parser.add_argument("--quick", action="store_true", help="Short smoke test")
     parser.add_argument("--base", type=int, help="Override calibration in quick mode")
     args = parser.parse_args()
@@ -97,12 +98,31 @@ def run_task(task, run, *, trials, probe, quick_base, target, window, max_base,
     directory = ROOT / ("quick_logs" if args.quick else "logs")
     directory.mkdir(exist_ok=True)
     path = directory / f"task{task}.jsonl"
-    if path.exists():
-        parser.error(f"{path.name} already exists in {directory.name}; preserve or move it before another run")
-
+    previous = {}
     calibration_seconds = None
     base = args.base or quick_base
-    if not args.quick:
+    if path.exists():
+        if not args.resume:
+            parser.error(f"{path.name} already exists in {directory.name}; use --resume")
+        try:
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            if not rows:
+                raise ValueError("The log has no complete trials")
+            expected = [(mode, p, trial) for mode in modes for p in WORKERS
+                        for trial in range(1, trials + 1)]
+            keys = [(row["mode"], row["p"], row["trial"]) for row in rows]
+            base, calibration_seconds = rows[0]["base"], rows[0]["calibration_seconds"]
+            if keys != expected[:len(rows)] or any(
+                row["base"] != base or row["calibration_seconds"] != calibration_seconds
+                or row["task"] != task or row["quick"] != args.quick for row in rows
+            ):
+                raise ValueError("Trial sequence or workload is inconsistent")
+            if args.base is not None and args.base != base:
+                raise ValueError("Requested base differs from the saved base")
+            previous = dict(zip(keys, rows))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.error(f"Cannot resume {path.name}: {error}")
+    elif not args.quick:
         base, calibration_seconds = calibrate(run, modes[0], probe, target, window, max_base)
     print(f"Task {task} | base={base:,} | {path}", flush=True)
 
@@ -110,6 +130,11 @@ def run_task(task, run, *, trials, probe, quick_base, target, window, max_base,
         baseline_samples = []
         for p in WORKERS:
             for trial in range(1, trials + 1):
+                saved = previous.get((mode, p, trial))
+                if saved is not None:
+                    if p == 1:
+                        baseline_samples.append(saved["Tp"])
+                    continue
                 print(f"Task {task} | {mode} | p={p} | trial {trial}/{trials}", flush=True)
                 row = run(p, base, mode)
                 elapsed = row["Tp"]
