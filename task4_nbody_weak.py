@@ -86,9 +86,9 @@ def pool_evolution(state, bounds):
     return state, setup_end, parallel_end, list(all_workers.values())
 
 
-def shared_worker(names, bounds, gate, ready, channel):
+def shared_worker(names, bounds, state_bytes, gate, ready, channel):
     blocks = [SharedMemory(name=name) for name in names]
-    views = [block.buf.cast("d") for block in blocks]
+    views = [block.buf[:state_bytes].cast("d") for block in blocks]
     try:
         channel.send(None)
         if not ready.wait(timeout=120):
@@ -126,10 +126,11 @@ def shared_evolution(state, bounds):
     blocks = []
     processes = []
     readers = []
+    state_bytes = len(state) * state.itemsize
     try:
         for _ in range(2):
-            blocks.append(SharedMemory(create=True, size=len(state) * state.itemsize))
-        blocks[0].buf[:] = state.tobytes()
+            blocks.append(SharedMemory(create=True, size=state_bytes))
+        blocks[0].buf[:state_bytes] = state.tobytes()
         names = tuple(block.name for block in blocks)
         ready = CONTEXT.Event()
         gate = CONTEXT.Barrier(len(bounds))
@@ -138,7 +139,7 @@ def shared_evolution(state, bounds):
             readers.append(reader)
             with writer:
                 process = CONTEXT.Process(
-                    target=shared_worker, args=(names, interval, gate, ready, writer)
+                    target=shared_worker, args=(names, interval, state_bytes, gate, ready, writer)
                 )
                 process.start()
                 processes.append(process)
@@ -149,7 +150,7 @@ def shared_evolution(state, bounds):
         counters = recv_all(readers, timeout=3600)
         parallel_end = time.perf_counter_ns()
         final = array("d")
-        final.frombytes(blocks[STEPS % 2].buf)
+        final.frombytes(blocks[STEPS % 2].buf[:state_bytes])
         for process in processes:
             process.join(timeout=30)
             if process.exitcode != 0:

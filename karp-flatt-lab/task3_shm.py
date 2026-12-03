@@ -12,16 +12,16 @@ from lab_common import (
 from stencil import STEPS, WIDTH, initial_grid, partitions, update_rows
 
 
-def advance(names, lo, hi, phase, ready, channel):
+def advance(names, lo, hi, grid_bytes, phase, ready, channel):
     blocks = [SharedMemory(name=name) for name in names]
     try:
         channel.send(None)
         if not ready.wait(timeout=120):
             raise TimeoutError("Parent did not start the stencil workers")
         for step in range(STEPS):
-            src = blocks[step % 2].buf
-            dst = blocks[1 - step % 2].buf
-            update_rows(src, dst, lo, hi, lo)
+            with blocks[step % 2].buf[:grid_bytes] as src, \
+                 blocks[1 - step % 2].buf[:grid_bytes] as dst:
+                update_rows(src, dst, lo, hi, lo)
             phase.wait(timeout=180)
         channel.send(snapshot())
     finally:
@@ -48,17 +48,18 @@ def run(p, size, mode):
     start = time.perf_counter_ns()
     parent = snapshot()
     blocks, processes, readers = [], [], []
+    grid_bytes = size * WIDTH
     try:
         for _ in range(2):
-            blocks.append(SharedMemory(create=True, size=size * WIDTH))
-        blocks[0].buf[:] = initial_grid(size)
+            blocks.append(SharedMemory(create=True, size=grid_bytes))
+        blocks[0].buf[:grid_bytes] = initial_grid(size)
         names = tuple(block.name for block in blocks)
         ready, phase = CTX.Event(), CTX.Barrier(p)
         for lo, hi in partitions(size, p):
             reader, writer = CTX.Pipe(duplex=False)
             readers.append(reader)
             with writer:
-                proc = CTX.Process(target=advance, args=(names, lo, hi, phase, ready, writer))
+                proc = CTX.Process(target=advance, args=(names, lo, hi, grid_bytes, phase, ready, writer))
                 proc.start()
                 processes.append(proc)
         receive_all(readers, timeout=120)
@@ -68,7 +69,7 @@ def run(p, size, mode):
             proc.join(timeout=20)
             if proc.exitcode != 0:
                 raise RuntimeError(f"Stencil worker {proc.pid} failed")
-        digest = hashlib.sha256(blocks[STEPS % 2].buf).hexdigest()
+        digest = hashlib.sha256(blocks[STEPS % 2].buf[:grid_bytes]).hexdigest()
     finally:
         for reader in readers:
             reader.close()
