@@ -1,0 +1,4 @@
+__pycache__/
+.DS_Store
+quick_logs/
+*.tmp
